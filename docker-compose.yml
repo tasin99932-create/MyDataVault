@@ -1,0 +1,44 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: mydatavault-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: mydatavault
+      POSTGRES_USER: vault_admin
+      POSTGRES_PASSWORD: ${VAULT_DB_PASSWORD:-ChangeMe_StrongDbPass_2026!}
+    ports:
+      - "5432:5432"
+    volumes:
+      - vault_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U vault_admin -d mydatavault"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  vault-server:
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    container_name: mydatavault-server
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/mydatavault
+      DB_USER: vault_admin
+      DB_PASSWORD: ${VAULT_DB_PASSWORD:-ChangeMe_StrongDbPass_2026!}
+      JWT_SECRET: ${VAULT_JWT_SECRET:-ChangeMe_64CharRandomJwtSecretKey_MyDataVault_2026_Secure!}
+      JWT_ISSUER: ${VAULT_JWT_ISSUER:-https://mydatavault.local}
+      SERVER_PORT: ${VAULT_SERVER_PORT:-8443}
+      MEDIA_STORAGE_DIR: /data/media
+    ports:
+      - "8443:8443"
+    volumes:
+      - vault_media_data:/data/media
+
+volumes:
+  vault_pg_data:
+  vault_media_data:
